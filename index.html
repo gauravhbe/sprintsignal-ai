@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SprintSignal AI — Project Health Analyst</title>
+<style>
+:root{--ink:#172033;--muted:#667085;--line:#e5e9f0;--bg:#f5f7fb;--blue:#3659d9;--teal:#087f8c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,system-ui,Segoe UI,sans-serif}
+header{background:#111c35;color:white;padding:30px max(22px,calc((100% - 1050px)/2))}
+header .tag{color:#a9c3ff;font-size:12px;font-weight:700;letter-spacing:.13em;text-transform:uppercase}
+h1{margin:8px 0 4px;font-size:30px;letter-spacing:-.7px}header p{margin:0;color:#cbd5e7}
+main{max-width:1050px;margin:26px auto;padding:0 18px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 4px 18px #1c2b4a08}
+h2{font-size:17px;margin:0 0 14px}label{display:block;font-size:12px;font-weight:700;color:#475467;margin:12px 0 5px}
+input,textarea,select{width:100%;border:1px solid #d5dce8;border-radius:8px;padding:10px 11px;font:inherit;color:var(--ink);background:#fff}
+textarea{min-height:115px;resize:vertical}input:focus,textarea:focus{outline:2px solid #dbe4ff;border-color:var(--blue)}
+button{border:0;border-radius:9px;background:var(--blue);color:#fff;padding:11px 16px;font-weight:700;cursor:pointer;margin-top:14px}
+button:disabled{opacity:.55;cursor:wait}.secondary{background:#edf1ff;color:#2d48b5}
+.note{font-size:12px;color:var(--muted)}.status{margin-top:12px;font-size:13px;color:var(--teal)}
+.output{grid-column:1/-1;min-height:170px;white-space:pre-wrap;background:#fbfcff;border:1px dashed #cbd5e1;border-radius:10px;padding:16px;color:#27364f}
+.pill{display:inline-block;background:#e9efff;color:#2946b8;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:700}
+footer{max-width:1050px;margin:0 auto 30px;padding:0 18px;color:var(--muted);font-size:12px}
+@media(max-width:720px){main{grid-template-columns:1fr}.output{grid-column:auto}}
+</style></head>
+<body>
+<header><div class="tag">AI project • Program delivery intelligence</div><h1>SprintSignal AI</h1><p>Turn raw project updates into an executive-ready health review, risk register and action plan.</p></header>
+<main>
+<section class="panel">
+<h2>1. Project context</h2>
+<label>Project / program name</label><input id="project" placeholder="e.g. Global SaaS platform release">
+<label>Delivery goal</label><input id="goal" placeholder="What outcome must the program deliver?">
+<label>Current status and latest updates</label><textarea id="updates" placeholder="Paste sprint updates, milestones, blockers, dependencies, decisions and stakeholder feedback..."></textarea>
+<label>Target release / milestone date</label><input id="date" placeholder="e.g. 30 January 2027">
+</section>
+<section class="panel">
+<h2>2. AI analysis settings</h2>
+<label>Google AI Studio API key</label><input id="key" type="password" placeholder="Paste your Gemini API key">
+<p class="note">The key stays in this browser tab and is not saved by this app. For a public production deployment, use a secure server-side proxy and secret manager.</p>
+<label>Analysis emphasis</label><select id="focus"><option>Executive summary and delivery risks</option><option>Dependencies and critical path</option><option>Release readiness and go/no-go</option><option>Recovery plan and corrective actions</option></select>
+<label>Audience</label><select id="audience"><option>Executive leadership</option><option>Product and engineering leaders</option><option>Program delivery team</option><option>Customer stakeholders</option></select>
+<button id="run" onclick="analyze()">Generate AI project review</button>
+<button class="secondary" onclick="copyResult()">Copy review</button>
+<div id="status" class="status" aria-live="polite"></div>
+</section>
+<section class="panel output" id="result">Your structured AI review will appear here. Add project updates and run the analysis.</section>
+</main>
+<footer><span class="pill">Prototype</span> Powered by Google Gemini API. Outputs are decision support, not a substitute for validating source data, owners, dates or delivery commitments. No project input is stored by this page.</footer>
+<script>
+async function analyze(){
+ const key=document.getElementById('key').value.trim(), project=document.getElementById('project').value.trim(),
+ updates=document.getElementById('updates').value.trim(), goal=document.getElementById('goal').value.trim();
+ const status=document.getElementById('status'), button=document.getElementById('run'), out=document.getElementById('result');
+ if(!key||!updates){status.textContent='Enter an API key and project updates first.';return}
+ button.disabled=true;status.textContent='Analyzing project evidence…';out.textContent='Generating review…';
+ const prompt=`Act as an independent senior technical program management reviewer. Analyze only the evidence provided. Do not invent facts. Label each conclusion as VERIFIED FROM INPUT, ASSUMPTION, GAP, or RISK. If information is missing, say so. Be concise and actionable.
+Project: ${project||'Not specified'}
+Goal: ${goal||'Not specified'}
+Target milestone: ${document.getElementById('date').value||'Not specified'}
+Review emphasis: ${document.getElementById('focus').value}
+Audience: ${document.getElementById('audience').value}
+Raw updates:
+${updates}
+Produce these sections:
+1. Executive health assessment (RAG status with evidence and confidence)
+2. Key accomplishments / verified progress
+3. Top 5 risks (probability, impact, evidence, mitigation, owner if known; otherwise owner gap)
+4. Dependencies and critical-path concerns
+5. Decisions required (decision, decision-maker if known, latest useful date if inferable; otherwise state gap)
+6. Next 7-day action plan (action, suggested owner role, measurable exit criteria)
+7. Questions that must be answered before a reliable go/no-go.
+Separate facts from assumptions. Never fabricate dates, owners, percentages or status.`;
+ try{
+  const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(key),{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:1800}})
+  });
+  const data=await res.json();
+  if(!res.ok) throw new Error(data.error?.message||'API request failed');
+  out.textContent=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'No text returned. Check the API response.';
+  status.textContent='Review generated. Validate all actions and source facts before sharing.';
+ }catch(e){out.textContent='Unable to generate review: '+e.message;status.textContent='Check your API key, quota and network connection.'}
+ finally{button.disabled=false}
+}
+function copyResult(){const t=document.getElementById('result').textContent;navigator.clipboard?.writeText(t).then(()=>document.getElementById('status').textContent='Review copied to clipboard.').catch(()=>document.getElementById('status').textContent='Select and copy the review manually.')}
+</script></body></html>
